@@ -7,11 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
-<title>Wobble Tower: a dare</title>
-<!-- Dare page for Wobble Tower (The Little Blue Studio). Everything shown comes from the part of the link after "#",
-     which the browser never sends to this server; nothing is stored or tracked. Source of truth:
-     Apps/wobble-tower/web/index.html, published to thelittlebluestudio.github.io/wobble-tower/ with games.js
-     (a copy of Apps/wobble-tower/app/www/games.js: the score is worked out from the run itself, not trusted from the link). -->
+<title>Friend Dare: a dare</title>
+<!-- Dare page for Friend Dare (The Little Blue Studio). Phones with the app open the link straight into the app; this page is for
+     everyone else. Everything comes from the part after "#", which the browser never sends to the server. Source of truth:
+     Apps/wiki/wobble-tower/web/, published to thelittlebluestudio.github.io/wobble-tower/ with games.js, marble.js and sling.js
+     (copies of app/www/: scores are worked out from the run itself, not trusted from the link). -->
 <style>
 :root{--bg:#160f33;--ink:#fff7ee;--muted:#b7aee0;--pink:#ff5c9e;--gold:#ffd23f;--card:#221a4d;--line:#3a2f78}
 *{box-sizing:border-box}
@@ -31,39 +31,46 @@ a.b{display:block;text-decoration:none;font-weight:900;border-radius:18px;paddin
 <body>
 <main>
   <img src="icon.png" alt="">
-  <h1>WOBBLE TOWER</h1>
+  <h1 id="title">FRIEND DARE</h1>
   <div id="dare" hidden>
     <div class="who"><b id="name"></b> dares you!</div>
     <div class="big" id="score"></div>
     <div class="sub" id="what"></div>
-    <a class="b" id="open" href="#">Open in Wobble Tower</a>
-    <div class="note">Don't have Wobble Tower yet? It isn't in the App Store yet. Keep this link and try again when it's out.</div>
+    <a class="b" id="open" href="#">Open in Friend Dare</a>
+    <div class="note">Don't have Friend Dare yet? It isn't in the App Store yet. Keep this link and try again when it's out.</div>
   </div>
   <div id="none" hidden>
-    <div class="sub" id="noneText">Tap to drop. Build it tall. Dare your friends.</div>
-    <div class="note">A game from The Little Blue Studio. Coming soon.</div>
+    <div class="sub" id="noneText">Quick games. Dare your friends.</div>
+    <div class="note">Games from The Little Blue Studio. Coming soon.</div>
   </div>
 </main>
 <script src="games.js"></script>
+<script src="marble.js"></script>
+<script src="sling.js"></script>
 <script>
 'use strict';
 (function () {
   const $ = id => document.getElementById(id);
   const raw = location.hash.slice(1);
-  const d = raw && window.DL ? DL.unpackDare(raw) : null;
-  if (!d || d.game !== 'stack') {
-    $('none').hidden = false;
-    if (raw) $('noneText').textContent = "This dare link isn't complete. Ask your friend to send it again.";
-    return;
-  }
-  const run = DL.replay('stack', d.day, d.events);
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.day);
-  const no = m ? Math.round((Date.UTC(+m[1], m[2] - 1, +m[3]) - Date.UTC(2026, 0, 1)) / 864e5) + 1 : null;
-  $('name').textContent = d.name;
-  $('score').textContent = run.score;
-  $('what').textContent = (run.score === 1 ? 'block' : 'blocks') + ' on tower #' + (no || '?') + '. Can you build it taller?';
-  $('open').href = 'wobbletower://dare#' + raw;
-  $('dare').hidden = false;
+  let code = raw; try { code = decodeURIComponent(raw); } catch (e) {}
+  const show = (title, who, score, what) => {
+    $('title').textContent = title; $('name').textContent = who; $('score').textContent = score; $('what').textContent = what;
+    $('open').href = 'wobbletower://dare#' + encodeURIComponent(code); $('dare').hidden = false;
+  };
+  try {
+    if (/^m2~/.test(code)) { const d = MARBLE.readLink(code); if (d && d.ok) return show('MARBLE RUN', 'A friend', d.score, 'metres. Can you roll further?'); }
+    else if (/^g1~/.test(code)) { const d = SLING.readLink(code); if (d && d.ok) return show('GRAVITY SLINGSHOT', 'A friend', d.score, 'points. Can you beat it?'); }
+    else {
+      const d = DL.unpackDare(code);
+      if (d && ['stack', 'brake', 'swing'].includes(d.game)) {
+        const n = DL.replay(d.game, d.day, d.events).score;
+        const what = d.game === 'stack' ? (n === 1 ? 'block' : 'blocks') + '. Can you build it taller?' : d.game === 'brake' ? 'points. How close do you dare?' : 'metres. Can you get further?';
+        return show(DL.GAMES[d.game].name.toUpperCase(), d.name, n, what);
+      }
+    }
+  } catch (e) {}
+  $('none').hidden = false;
+  if (raw) $('noneText').textContent = "This dare link isn't complete. Ask your friend to send it again.";
 })();
 </script>
 </body>

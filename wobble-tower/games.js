@@ -155,7 +155,47 @@
     },
   };
 
-  const GAMES = { stack: Stack, orbit: Orbit, swing: Swing };
+  // ---------------- BRAKE: hold to drive, let go to brake, stop as close to the cliff edge as you dare ----------------
+  // Five goes. x is the front of the car; each go has its own cliff distance and speed, and one of the last three is ice.
+  const Brake = {
+    id: 'brake', name: 'Brake!', verb: 'Hold to drive, let go to brake', unit: 'points', hold: true, goes: 5,
+    create(seed) {
+      const s = { rs: hashStr('brake:' + seed), f: 0, go: 0, goes: [], x: 0, v: 0, phase: 'wait', t: 0, results: [], score: 0, dead: false };
+      const ice = 2 + Math.floor(rnd(s) * 3);
+      for (let i = 0; i < this.goes; i++) {
+        const edge = 900 + Math.floor(rnd(s) * 600), acc = 0.12 + rnd(s) * 0.08, max = 10 + rnd(s) * 3, grip = 0.2 + rnd(s) * 0.05;
+        s.goes.push({ edge, acc, max, grip: i === ice ? grip * 0.5 : grip, ice: i === ice });
+      }
+      return s;
+    },
+    now(s) { return s.goes[s.go]; },
+    end(s, fell) {
+      const gap = this.now(s).edge - s.x, points = fell ? 0 : Math.max(0, 100 - Math.floor(gap * 0.5));
+      s.results.push({ gap: fell ? null : gap, points }); s.score += points; s.phase = fell ? 'fell' : 'stopped'; s.t = 0;
+    },
+    step(s, input) {
+      if (s.dead) return s;
+      s.f++;
+      const g = this.now(s);
+      if (s.phase === 'wait') { if (input.press) s.phase = 'drive'; else return s; }
+      if (s.phase === 'drive' && !input.down) s.phase = 'brake';
+      if (s.phase === 'drive') { s.v = Math.min(g.max, s.v + g.acc); s.x += s.v; if (s.x > g.edge) this.end(s, true); return s; }
+      if (s.phase === 'brake') {
+        s.v = Math.max(0, s.v - g.grip); s.x += s.v;
+        if (s.x > g.edge) this.end(s, true); else if (s.v === 0) this.end(s, false);
+        return s;
+      }
+      s.t++;                                                   // showing how that go went
+      if (s.phase === 'fell') s.x += s.v * 0.6;
+      if (s.t >= 90) {
+        if (s.go + 1 >= this.goes) s.dead = true;
+        else { s.go++; s.x = 0; s.v = 0; s.phase = 'wait'; s.t = 0; }
+      }
+      return s;
+    },
+  };
+
+  const GAMES = { stack: Stack, orbit: Orbit, swing: Swing, brake: Brake };
 
   // Inputs are recorded as the frames where the finger went down (and, for Swing, came up). A run is replayed from them.
   function inputAt(events, hold) {
